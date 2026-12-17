@@ -1,0 +1,22 @@
+:root{--bg:#f4f1e8;--ink:#2b3a2e;--mute:#7a857b;--line:#d9d4c3;--acc:#3f7d4e;--card:#fffdf6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:20px 16px 8px;max-width:640px;margin:auto}
+h1{margin:0;font-size:24px}.sub{margin:0;color:var(--mute);font-size:14px}
+main{max-width:640px;margin:auto;padding:8px 16px 64px}
+section{margin:20px 0}h2{font-size:16px;border-bottom:2px solid var(--line);padding-bottom:4px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 16px;background:var(--acc);color:#fff;cursor:pointer}
+button.sub2{background:#e7e2d0;color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.card .em{font-size:40px;line-height:1.2}.card img{width:56px;height:56px;image-rendering:pixelated;object-fit:contain}
+.card .nm{font-weight:700;font-size:14px}.card .meta{font-size:12px;color:var(--mute)}
+.card.unknown .em{filter:grayscale(1) brightness(0);opacity:.25}
+.card.done{opacity:.55}.card button{margin-top:6px;padding:6px 10px;font-size:13px;width:100%}
+.stars{color:#c08a1e;letter-spacing:1px;font-size:12px}
+.msg{background:var(--card);border-left:4px solid var(--acc);padding:10px 12px;border-radius:6px;margin:12px 0}
+.msg.err{border-color:#b3472f}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 12px}
+input,select{font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;width:8em}
+.trap{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}
