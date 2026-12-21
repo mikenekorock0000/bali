@@ -1,12 +1,13 @@
 'use strict';
 // OSMの土地利用から生息地(forest/river/coast/field/city/mountain)を決める(設計書 §5.3)。
 const NEAR_M = 150;
+const NEAR_BY = { river: 60 }; // 水辺は狭く(水路・池が街中に多く、広いと川ばかりになる)
 const PRIORITY = ['coast', 'river', 'mountain', 'forest', 'field']; // どれも近くに無ければ city
 const KM_LAT = 111320;
 
 function classifyTags(t) {
   if (t.natural === 'coastline' || t.natural === 'beach') return 'coast';
-  if (t.natural === 'water' || t.waterway === 'river' || t.waterway === 'stream' || t.waterway === 'canal' || t.waterway === 'riverbank' || t.water) return 'river';
+  if (t.natural === 'water' || t.waterway === 'river' || t.waterway === 'riverbank' || (t.water && t.water !== 'basin' && t.water !== 'reflecting_pool' && t.water !== 'wastewater')) return 'river';
   if (t.natural === 'peak' || t.natural === 'ridge' || t.natural === 'cliff') return 'mountain';
   if (t.natural === 'wood' || t.landuse === 'forest') return 'forest';
   if (t.landuse === 'farmland' || t.landuse === 'meadow' || t.landuse === 'orchard' || t.landuse === 'paddy' || t.natural === 'grassland' || t.landuse === 'grass') return 'field';
@@ -75,7 +76,7 @@ function habitatFor(lat, lon, index, { near = NEAR_M } = {}) {
   for (let da = -1; da <= 1; da++) for (let dob = -1; dob <= 1; dob++) {
     for (const f of idx.get(`${a + da}_${o + dob}`) || []) {
       const d = distanceTo(lat, lon, f);
-      if (d <= near && (best[f.habitat] == null || d < best[f.habitat])) best[f.habitat] = d;
+      if (d <= (NEAR_BY[f.habitat] ?? near) && (best[f.habitat] == null || d < best[f.habitat])) best[f.habitat] = d;
     }
   }
   for (const h of PRIORITY) if (best[h] != null) return h;

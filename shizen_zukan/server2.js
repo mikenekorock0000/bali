@@ -19,4 +19,11 @@ if (file) {
   console.log(`points: ${points.length}`);
 }
 const port = Number(process.env.PORT || 3100);
-createApi({ db, secret }).server().listen(port, () => console.log(`http://localhost:${port}`));
+const api = createApi({ db, secret });
+const path = require('node:path');
+const STATIC = { '/': ['client/index.html', 'text/html; charset=utf-8'], '/core.js': ['fieldtest/core.js', 'text/javascript'] };
+require('node:http').createServer((req, res) => {
+  const f = STATIC[req.url.split('?')[0]];
+  if (req.method === 'GET' && f) { res.writeHead(200, { 'content-type': f[1] }); return res.end(fs.readFileSync(path.join(__dirname, f[0]))); }
+  api.handler(req, res);
+}).listen(port, () => console.log(`http://localhost:${port}`));

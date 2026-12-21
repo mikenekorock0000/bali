@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>しぜん図鑑(試作)</title>
+<style>
+body{font:16px/1.5 -apple-system,sans-serif;margin:0;padding:12px;background:#f4f7f0;color:#233}
+h1{font-size:18px;margin:0 0 8px} .card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+button{font-size:16px;padding:10px 14px;border-radius:10px;border:0;background:#3a7d44;color:#fff} button:disabled{background:#9ab}
+.warn{background:#fff3cd;border-radius:8px;padding:8px;font-size:14px} .muted{color:#678;font-size:13px}
+.cr{display:inline-block;margin:4px;padding:6px 10px;border-radius:8px;background:#eef6ea} .r4,.r5{background:#ffe9a8}
+ul{padding-left:18px;margin:4px 0}
+</style></head><body>
+<h1>🌿 しぜん図鑑(試作)</h1>
+<div class="warn">歩きながら画面を見ない・操作しない。立ち止まって安全な場所で。位置は端末の中だけで判定し、サーバーには「到着」だけを送ります。</div>
+<div class="card"><button id="go">開始</button> <button id="stop" disabled>停止</button>
+<div id="status" class="muted">未開始</div></div>
+<div class="card"><b>いまの場所</b><div id="here" class="muted">-</div><div id="creatures"></div></div>
+<div class="card"><b>最近の到着</b><ul id="log"></ul></div>
+<div class="card"><b>近くのポイント</b><div id="near" class="muted">-</div></div>
+<script src="core.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const RADIUS = 50, ARM = 150, ACC = 40, GRID = 0.02; // 設計書 §3.2〜3.3
+let token = localStorage.getItem('sz_token'), points = [], armed = {}, watchId = null, last = null, walked = 0, wake = null, gridKey = null;
+const api = async (m, p, body) => {
+  const r = await fetch(p, { method: m, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+async function ensureAccount() {
+  if (token) return;
+  token = (await api('POST', '/api/account')).body.token; localStorage.setItem('sz_token', token);
+}
+// 位置は端末内。サーバーには「約2km四方の格子」だけを渡す(正確な座標は送らない)
+async function loadPoints(lat, lon) {
+  const a = Math.floor(lat / GRID), o = Math.floor(lon / GRID), key = a + '_' + o;
+  if (key === gridKey) return; gridKey = key;
+  const s = (a - 0.5) * GRID, w = (o - 0.5) * GRID; // 隣接格子も含めた約4km四方…上限5kmなので2格子分
+  const r = await api('GET', `/api/points?s=${s.toFixed(4)}&w=${w.toFixed(4)}&n=${(s + 2 * GRID).toFixed(4)}&e=${(w + 2 * GRID).toFixed(4)}`);
+  points = r.body.points || [];
+}
+async function onFix(pos) {
+  const { latitude: lat, longitude: lon, accuracy: acc, speed } = pos.coords, t = pos.timestamp;
+  await loadPoints(lat, lon); // 点が読み込まれる前の測位でも「外にいた」ことを取りこぼさない
+  let sp = speed != null ? speed * 3.6 : 0;
+  if (last) {
+    const d = FieldCore.haversine(last.lat, last.lon, lat, lon), dt = (t - last.t) / 1000;
+    if (acc <= ACC && last.acc <= ACC) { walked += d; if (speed == null && dt > 0) sp = (d / dt) * 3.6; }
+  }
+  last = { lat, lon, t, acc };
+  let nearest = null;
+  for (const p of points) {
+    const d = FieldCore.haversine(lat, lon, p.lat, p.lon);
+    if (!nearest || d < nearest.d) nearest = { p, d };
+    if (d > ARM) armed[p.id] = true;
+    if (armed[p.id] && d <= RADIUS && acc <= ACC && p.open && sp <= 10) { armed[p.id] = false; arrive(p, acc, sp); }
+  }
+  $('status').textContent = `測位OK 精度${Math.round(acc)}m / 歩行${Math.round(walked)}m`;
+  $('near').textContent = nearest ? `${nearest.p.name || '名前なし'} まで約${Math.round(nearest.d)}m${nearest.p.open ? '' : '(いまは休止中)'}` : '周辺にポイントなし';
+}
+async function arrive(p, acc, sp) {
+  const r = await api('POST', '/api/arrival', { pointId: p.id, at: Date.now(), acc, speedKmh: sp, walkSinceLastM: walked });
+  const li = document.createElement('li');
+  if (!r.body.ok) { li.textContent = `${p.name || p.id}: 見送り(${r.body.code})`; $('log').prepend(li); return; }
+  walked = 0;
+  li.textContent = `${p.name || p.id}: 到着 報酬${r.body.reward}`; $('log').prepend(li);
+  $('here').textContent = p.name || p.id;
+  const s = await api('GET', `/api/point/${p.id}/spawn`);
+  const box = $('creatures'); box.textContent = '';
+  for (const c of s.body.creatures || []) { const e = document.createElement('span'); e.className = 'cr r' + c.rarity; e.textContent = '★'.repeat(c.rarity) + ' ' + c.name; box.append(e); }
+  if (navigator.vibrate) navigator.vibrate(100);
+}
+$('go').onclick = async () => {
+  await ensureAccount();
+  watchId = navigator.geolocation.watchPosition(onFix, (e) => { $('status').textContent = '測位エラー: ' + e.message; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  try { wake = await navigator.wakeLock.request('screen'); } catch {}
+  $('go').disabled = true; $('stop').disabled = false; $('status').textContent = '測位待ち…(画面を点けたままにしてください)';
+};
+$('stop').onclick = () => { navigator.geolocation.clearWatch(watchId); if (wake) wake.release(); $('go').disabled = false; $('stop').disabled = true; $('status').textContent = '停止'; };
+</script></body></html>

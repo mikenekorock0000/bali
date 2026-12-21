@@ -18,10 +18,15 @@ async function fetchTile(bb) {
   }
   throw new Error('tile failed: ' + bb);
 }
+const CACHE = file.replace(/\.json$/, '.features.json');
 (async () => {
+  if (fs.existsSync(CACHE)) feats.push(...JSON.parse(fs.readFileSync(CACHE, 'utf8')));
+  else {
   for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) {
     const bb = [S + ((N - S) * i) / ROWS, W + ((E - W) * j) / COLS, S + ((N - S) * (i + 1)) / ROWS, W + ((E - W) * (j + 1)) / COLS].map((x) => x.toFixed(4)).join(',');
     feats.push(...featuresFromOverpass(await fetchTile(bb)));
+  }
+  fs.writeFileSync(CACHE, JSON.stringify(feats));
   }
   const index = buildIndex(feats);
   const data = JSON.parse(fs.readFileSync(file, 'utf8')); const count = {};
