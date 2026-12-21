@@ -1,6 +1,6 @@
 'use strict';
 // セーフティレイヤー(設計書 §10.1)。判定は「安全側に倒す」。
-const WATER_KINDS = new Set(['waterside', 'coast', 'river']);
+const WATER_KINDS = new Set(['waterside', 'coast', 'river']); // habitat キー(river=川・池, coast=海辺)
 function setFlag(db, scope, reason, now, until = null) {
   db.prepare('INSERT OR REPLACE INTO safety_flags(scope,reason,set_at,until) VALUES (?,?,?,?)').run(scope, reason, now, until);
 }

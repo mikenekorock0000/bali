@@ -13,8 +13,8 @@ if (file) {
   const { points } = JSON.parse(fs.readFileSync(file, 'utf8'));
   const ins = db.prepare('INSERT OR IGNORE INTO points(id,osm,name,kind,lat,lon,night_ok,habitat,area) VALUES (?,?,?,?,?,?,?,?,?)');
   db.exec('BEGIN');
-  // ★habitat は仮(マスのハッシュ)。土地利用データに差し替える(設計書 付録B)
-  for (const p of points) ins.run(p.id, p.osm, p.name, p.kind, p.lat, p.lon, p.nightOk ? 1 : 0, habitatOf(cellOf(p.lat, p.lon)), 'fukuoka');
+  // habitat は tools/build_habitat.js で付与。無い点だけ仮のハッシュ
+  for (const p of points) ins.run(p.id, p.osm, p.name, p.kind, p.lat, p.lon, p.nightOk ? 1 : 0, p.habitat || habitatOf(cellOf(p.lat, p.lon)), 'fukuoka');
   db.exec('COMMIT');
   console.log(`points: ${points.length}`);
 }
